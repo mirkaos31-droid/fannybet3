@@ -1,6 +1,7 @@
 import React from 'react';
 import type { User } from '../types';
 import { NotificationDrawer } from './NotificationDrawer';
+import { OfflineIndicator } from './OfflineIndicator';
 import { Bell } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { toast } from 'sonner';
@@ -100,6 +101,8 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, onLogout, onTogg
 
     return (
         <div className="flex min-h-screen font-sans relative overflow-x-hidden">
+            {/* Global Connection & Offline Monitor Banner */}
+            <OfflineIndicator />
 
             {/* Mobile Header (Brand Infused & Functional - Shortened for space) */}
             <div className="md:hidden fixed top-0 left-0 right-0 z-[100] bg-black border-b border-white/10 flex items-center justify-between px-3.5 pt-[env(safe-area-inset-top,20px)] h-[calc(4.5rem+env(safe-area-inset-top,20px))] shadow-2xl">

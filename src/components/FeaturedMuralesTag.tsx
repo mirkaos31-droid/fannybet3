@@ -3,6 +3,7 @@ import { Crown, SprayCan, Flame, ChevronRight } from 'lucide-react';
 import { muralesService, type MuralesTag } from '../services/muralesService';
 import { supabase } from '../supabaseClient';
 import type { User } from '../types';
+import { haptics } from '../utils/haptics';
 
 interface FeaturedMuralesTagProps {
     user?: User | null;
@@ -72,7 +73,10 @@ export const FeaturedMuralesTag: React.FC<FeaturedMuralesTagProps> = ({ onOpenMu
     if (!featuredTag) {
         return (
             <div
-                onClick={onOpenMurales}
+                onClick={() => {
+                    haptics.tap();
+                    onOpenMurales();
+                }}
                 className="sculpted-slab-bg rounded-2xl border border-white/10 p-4 sm:p-5 flex items-center justify-between gap-4 cursor-pointer hover:border-amber-400/40 transition-all duration-300 group shadow-2xl relative overflow-hidden"
             >
                 <div className="flex items-center gap-3">
@@ -115,7 +119,10 @@ export const FeaturedMuralesTag: React.FC<FeaturedMuralesTagProps> = ({ onOpenMu
 
     return (
         <div
-            onClick={onOpenMurales}
+            onClick={() => {
+                haptics.tap();
+                onOpenMurales();
+            }}
             className="sculpted-slab-bg rounded-2xl sm:rounded-3xl border border-white/10 hover:border-amber-400/40 transition-all duration-300 cursor-pointer px-3 py-2.5 sm:px-5 sm:py-3.5 relative overflow-hidden group shadow-2xl bg-cover bg-center flex flex-col justify-between"
         >
             {/* Real Wall Background Texture Image */}

@@ -16,6 +16,8 @@ import { CommunityTicker } from './CommunityTicker';
 import { CommunityBoardModal } from './CommunityBoardModal';
 import { FeaturedMuralesTag } from './FeaturedMuralesTag';
 import { MatchdayCountdown } from './MatchdayCountdown';
+import { PullToRefresh } from './PullToRefresh';
+import { fannyBotService } from '../services/fannyBotService';
 
 const SectionHeader: React.FC<{ title: string; subtitle?: string; color?: string }> = ({ title, subtitle, color = "border-white/10" }) => (
     <div className={`flex flex-col mb-4 md:mb-8 border-l-4 ${color} pl-4 md:pl-6 py-1 md:py-2`}>
@@ -61,6 +63,11 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({ user, onBalanceUpd
         setLoading(true);
         const md = await gameService.getMatchday();
         setMatchday(md);
+
+        // Autonomous FannyBot deadline check (< 12h)
+        if (md?.deadline && md.status === 'OPEN' && !md.betsLocked) {
+            fannyBotService.checkAndTriggerDeadlineAlert(md).catch(e => console.debug('[FannyBot] Deadline check:', e));
+        }
         if (user) {
             const { season, players } = await gameService.getSurvivalState();
             const me = players.find(p =>
@@ -176,7 +183,8 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({ user, onBalanceUpd
                 </div>
             )}
 
-            <div className={`space-y-6 md:space-y-12 animate-fade-in no-scrollbar pb-24 md:pb-10`}>
+            <PullToRefresh onRefresh={loadData}>
+                <div className={`space-y-6 md:space-y-12 animate-fade-in no-scrollbar pb-24 md:pb-10`}>
                 {/* Fallback to global body background with minimal embossed neon blue style */}
 
                 {view === 'FB_LEGA' && (
@@ -405,7 +413,8 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({ user, onBalanceUpd
                         <MuralesView onBack={() => setView('HOME')} user={user} />
                     </div>
                 )}
-            </div>
+                </div>
+            </PullToRefresh>
 
             <div className="fixed bottom-1 right-1 text-[8px] font-mono text-white/10 select-none pointer-events-none z-[1000]">
                 v2026.02.06.1612

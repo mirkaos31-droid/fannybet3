@@ -1,5 +1,6 @@
 import React from 'react';
 import { FileText, User, SprayCan } from 'lucide-react';
+import { haptics } from '../utils/haptics';
 
 interface BottomNavBarProps {
     onRegulations: () => void;
@@ -13,7 +14,10 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({ onRegulations, onCar
             <div className="flex justify-around items-center max-w-md mx-auto h-20 px-6 relative">
                 {/* Regolamenti */}
                 <button
-                    onClick={onRegulations}
+                    onClick={() => {
+                        haptics.tap();
+                        onRegulations();
+                    }}
                     className="flex flex-col items-center justify-center space-y-1 group transition-all duration-300"
                 >
                     <div className="p-2 rounded-xl group-active:bg-white/10 transition-colors">
@@ -25,7 +29,10 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({ onRegulations, onCar
                 {/* Central Murales Button */}
                 <div className="relative -top-8">
                     <button
-                        onClick={onCards}
+                        onClick={() => {
+                            haptics.tap();
+                            onCards();
+                        }}
                         aria-label="Apri Murales"
                         className="w-[4.8rem] h-[4.8rem] bg-gradient-to-b from-[#ff8800] via-[#ffaa00] to-[#cc6600] rounded-full flex items-center justify-center shadow-[0_0_35px_rgba(255,136,0,0.5)] border-4 border-black group active:scale-95 transition-all duration-300"
                     >
@@ -39,7 +46,10 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({ onRegulations, onCar
 
                 {/* Profilo */}
                 <button
-                    onClick={onProfile}
+                    onClick={() => {
+                        haptics.tap();
+                        onProfile();
+                    }}
                     className="flex flex-col items-center justify-center space-y-1 group transition-all duration-300"
                 >
                     <div className="p-2 rounded-xl group-active:bg-white/10 transition-colors">

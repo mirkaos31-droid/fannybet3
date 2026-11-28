@@ -35,6 +35,14 @@ const SURVIVAL_MERCY_PUNCHLINES = [
     '✨ Passo indenne da manuale: la Dea Bendata ha baciato i concorrenti.'
 ];
 
+const DEADLINE_PUNCHLINES = [
+    '⏰ Chi non consegna la schedina si candida d\'ufficio al Cucchiaio di Legno della settimana.',
+    '🍿 I vostri avversari stanno già ringraziando per i punti regalati dai soliti ritardatari.',
+    '⏳ Mancano pochi giri di lancette: smettetela di rimuginare sui pareggi e confermate!',
+    '🚨 Non fate i fenomeni dell\'ultimo secondo: salvate i pronostici prima del fischio d\'inizio!',
+    '👀 I gufi della curva sono già posizionati. Dimostrate di non avere paura e piazzate le giocate.'
+];
+
 export const fannyBotService = {
     /**
      * Automatic recap when an FB Lega (Fanta 1X2) round is resolved
@@ -259,6 +267,141 @@ export const fannyBotService = {
                 content: 'I motori sono caldi e i pronostici sono in bilico. Chi guiderà la classifica al termine di questa giornata? ⚽🔥',
                 type: 'BOT_ALERT'
             };
+        }
+    },
+
+    /**
+     * Pubblica in Curva l'avviso di scadenza della deadline con calcolo ore/minuti residui
+     */
+    async postDeadlineAlert(matchdayId?: number): Promise<{ success: boolean; error?: string }> {
+        try {
+            console.log('[FannyBot] Posting deadline alert...');
+            let md = null;
+            if (matchdayId) {
+                const { data } = await supabase.from('matchdays').select('*').eq('id', matchdayId).single();
+                md = data;
+            } else {
+                const { data } = await supabase.from('matchdays').select('*').eq('status', 'OPEN').order('id', { ascending: false }).limit(1).single();
+                md = data;
+            }
+
+            if (!md || !md.deadline) {
+                return { success: false, error: 'Nessuna giornata aperta con deadline trovata' };
+            }
+
+            const deadlineTime = new Date(md.deadline).getTime();
+            const now = Date.now();
+            const diffMs = deadlineTime - now;
+
+            if (diffMs <= 0 || md.bets_locked) {
+                return { success: false, error: 'La deadline è già scaduta o le scommesse sono chiuse' };
+            }
+
+            const totalHours = Math.floor(diffMs / (1000 * 60 * 60));
+            const totalMinutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+
+            let timeString = '';
+            if (totalHours > 24) {
+                const days = Math.floor(totalHours / 24);
+                timeString = `circa ${days} ${days === 1 ? 'giorno' : 'giorni'}`;
+            } else if (totalHours > 0) {
+                timeString = `${totalHours}h e ${totalMinutes}m`;
+            } else {
+                timeString = `soli ${totalMinutes} minuti`;
+            }
+
+            const punchline = pickRandom(DEADLINE_PUNCHLINES);
+
+            const title = totalHours < 2 
+                ? `🚨 ULTIMA CHIAMATA: MENO DI ${totalHours === 0 ? totalMinutes + ' MINUTI' : '2 ORE'} AL VIA!`
+                : `⏰ ATTENZIONE FANNIES: SCADENZA SCHEDINE ROUND ${md.id}`;
+
+            let content = `⏳ **IL TEMPO SCORRE INESORABILE!**\n\n`;
+            content += `Mancano **${timeString}** alla chiusura ufficiale dei pronostici per il **Round ${md.id}**.\n\n`;
+            content += `${punchline}\n\n`;
+            content += `👉 Chiudete la schedina adesso prima che i cancelli dell'Arena si sbarrino definitivamente! 🔒⚽`;
+
+            await communityFeedService.createBotPost(
+                title,
+                content,
+                'BOT_DEADLINE',
+                {
+                    matchdayId: md.id,
+                    deadline: md.deadline,
+                    hoursLeft: totalHours,
+                    postedAt: new Date().toISOString()
+                }
+            );
+
+            // Invia notifica in-app agli utenti
+            try {
+                const { data: profiles } = await supabase.from('profiles').select('id').limit(100);
+                if (profiles && profiles.length > 0) {
+                    const notifs = profiles.map((p: { id: string }) => ({
+                        user_id: p.id,
+                        title: '⏰ SCADENZA SCHEDINE VICINA!',
+                        message: `Mancano ${timeString} alla chiusura del Round ${md.id}. Consegna la tua giocata!`,
+                        type: 'warning'
+                    }));
+                    await supabase.from('notifications').insert(notifs);
+                }
+            } catch (notifErr) {
+                console.warn('[FannyBot] Non-fatal notification error:', notifErr);
+            }
+
+            console.log('[FannyBot] Deadline alert posted successfully in Curva!');
+            return { success: true };
+        } catch (err: any) {
+            console.error('[FannyBot] Error posting deadline alert:', err);
+            return { success: false, error: err.message };
+        }
+    },
+
+    /**
+     * Controllo autonomo: se la deadline si sta avvicinando (< 12 ore)
+     * e il bot non ha ancora avvisato per questa giornata nelle ultime 12 ore, pubblica l'alert da solo.
+     */
+    async checkAndTriggerDeadlineAlert(matchday?: any): Promise<boolean> {
+        try {
+            let md = matchday;
+            if (!md) {
+                const { data } = await supabase.from('matchdays').select('*').eq('status', 'OPEN').order('id', { ascending: false }).limit(1).single();
+                md = data;
+            }
+
+            if (!md || !md.deadline || md.bets_locked) return false;
+
+            const diffMs = new Date(md.deadline).getTime() - Date.now();
+            if (diffMs <= 0) return false;
+
+            const hoursLeft = diffMs / (1000 * 60 * 60);
+
+            // Scatta solo se mancano meno di 12 ore alla scadenza
+            if (hoursLeft > 12) return false;
+
+            // Verifica se FannyBot ha già pubblicato un alert per questa giornata nelle ultime 12 ore
+            const twelveHoursAgo = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
+            const { data: existingAlerts } = await supabase
+                .from('community_posts')
+                .select('id, metadata, created_at')
+                .eq('type', 'BOT_DEADLINE')
+                .gte('created_at', twelveHoursAgo)
+                .limit(5);
+
+            const alreadyAlertedForThisRound = (existingAlerts || []).some(
+                (post: any) => post.metadata?.matchdayId === md.id
+            );
+
+            if (alreadyAlertedForThisRound) {
+                return false; // Già avvisato di recente per questo round
+            }
+
+            console.log(`[FannyBot] Autonomous deadline check triggered: ${hoursLeft.toFixed(1)}h remaining. Alerting now...`);
+            const res = await this.postDeadlineAlert(md.id);
+            return res.success;
+        } catch (e) {
+            console.error('[FannyBot] checkAndTriggerDeadlineAlert error:', e);
+            return false;
         }
     }
 };

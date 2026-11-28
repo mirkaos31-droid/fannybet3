@@ -1,6 +1,7 @@
 import { X, Save, Loader2, Star, ArrowLeft } from 'lucide-react';
 import type { Matchday } from '../types';
 import { useEffect } from 'react';
+import { haptics } from '../utils/haptics';
 
 interface PredictionsModalProps {
     isOpen: boolean;
@@ -149,7 +150,10 @@ export const PredictionsModal: React.FC<PredictionsModalProps> = ({
                                     {['1', 'X', '2'].map(sign => (
                                         <button
                                             key={sign}
-                                            onClick={() => onPickChange(idx, sign)}
+                                            onClick={() => {
+                                                haptics.tap();
+                                                onPickChange(idx, sign);
+                                            }}
                                             className={`py-4 rounded-xl font-black text-lg transition-all transform active:scale-90 ${myPicks[idx] === sign
                                                 ? 'bg-[#5d8aa8] text-white shadow-[0_0_15px_rgba(93,138,168,0.5)] scale-[1.02]'
                                                 : 'text-gray-500 bg-white/5 hover:bg-white/10'
@@ -165,7 +169,10 @@ export const PredictionsModal: React.FC<PredictionsModalProps> = ({
                                     <div className="flex items-center justify-between pt-2 border-t border-white/5">
                                         <button
                                             type="button"
-                                            onClick={() => onSecretMatchChange(secretMatchIndex === idx ? null : idx)}
+                                            onClick={() => {
+                                                haptics.tap();
+                                                onSecretMatchChange(secretMatchIndex === idx ? null : idx);
+                                            }}
                                             className={`px-3 py-1.5 rounded-xl font-black text-[9px] uppercase tracking-wider transition-all flex items-center gap-1.5 border ${secretMatchIndex === idx
                                                     ? 'bg-amber-400 text-black border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.6)] scale-105'
                                                     : 'bg-white/5 text-gray-400 border-white/10 hover:text-white hover:border-amber-400/50'
@@ -223,7 +230,10 @@ export const PredictionsModal: React.FC<PredictionsModalProps> = ({
                         </button>
 
                         <button
-                            onClick={onSave}
+                            onClick={() => {
+                                haptics.success();
+                                onSave();
+                            }}
                             disabled={saving || (installmentWarning ? !installmentWarning.isPaid : false)}
                             className="flex-1 h-14 sm:h-[60px] bg-[#5d8aa8] hover:bg-[#6c9cb9] disabled:opacity-50 text-white font-black uppercase tracking-[0.2em] rounded-[1.25rem] sm:rounded-[1.5rem] shadow-[0_0_30px_rgba(93,138,168,0.3)] transition-all flex items-center justify-center gap-2 group transform active:scale-[0.98] text-xs sm:text-base px-3"
                         >

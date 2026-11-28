@@ -4,6 +4,7 @@ import { muralesService, type MuralesTag } from '../services/muralesService';
 import { CreateTagModal } from './murales/CreateTagModal';
 import { supabase } from '../supabaseClient';
 import type { User } from '../types';
+import { haptics } from '../utils/haptics';
 
 interface MuralesViewProps {
     onBack: () => void;
@@ -145,6 +146,7 @@ export const MuralesView: React.FC<MuralesViewProps> = ({ onBack, user }) => {
     }, [zoom]);
 
     const handleReaction = async (tagId: string) => {
+        haptics.tap();
         setTags((prev) =>
             prev.map((t) => {
                 if (t.id === tagId) {
