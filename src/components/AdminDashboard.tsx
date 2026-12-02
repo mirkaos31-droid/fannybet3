@@ -10,6 +10,7 @@ import { SERIE_A_SCHEDULE_2026_2027 } from '../data/serieA2026_2027';
 import { communityFeedService } from '../services/communityFeedService';
 import { fannyBotService } from '../services/fannyBotService';
 import { adminShareService } from '../services/adminShareService';
+import { haptics } from '../utils/haptics';
 import type { CommunityPostType } from '../types';
 
 interface AdminDashboardProps {
@@ -132,7 +133,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
                         <h2 className="text-xl font-black italic text-white uppercase">Seleziona Giornata Serie A</h2>
                         {archivedRounds.length > 0 && (
                             <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-1">
-                                {archivedRounds.length} giornate già archiviate nascoste
+                                {archivedRounds.length} {archivedRounds.length === 1 ? 'giornata archiviata' : 'giornate archiviate'}
                             </p>
                         )}
                     </div>
@@ -161,6 +162,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
 
                     <button
                         onClick={async () => {
+                            haptics.tap();
                             if (!window.confirm(`Aprire e pre-compilare la GIORNATA ${selectedRound} con le 10 partite di Serie A?`)) return;
                             setLoading(true);
                             const res = await gameService.createMatchday();
@@ -172,8 +174,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
                                 const md = await gameService.getMatchday();
                                 setMatchday(md);
                                 await loadArchivedRounds();
+                                haptics.success();
                                 toast.success(`Giornata ${selectedRound} creata con le 10 partite ufficiali!`);
                             } else {
+                                haptics.warning();
                                 alert("Errore inizializzazione: " + res.message);
                             }
                             setLoading(false);
@@ -358,7 +362,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
                                     </h3>
                                     {archivedRounds.length > 0 && (
                                         <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mt-1">
-                                            {archivedRounds.length} giornate già archiviate (G{archivedRounds.join(', G')}) nascoste dal selettore
+                                            {archivedRounds.length} {archivedRounds.length === 1 ? 'giornata archiviata' : 'giornate archiviate'}
                                         </p>
                                     )}
                                 </div>
@@ -386,8 +390,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
                                     </div>
                                     <button
                                         onClick={async () => {
+                                            haptics.tap();
                                             const roundMatches = SERIE_A_SCHEDULE_2026_2027[selectedRound];
                                             if (!roundMatches) {
+                                                haptics.warning();
                                                 toast.error('Nessun match trovato per la giornata selezionata');
                                                 return;
                                             }
@@ -399,8 +405,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
                                                 const md = await gameService.getMatchday();
                                                 setMatchday(md);
                                                 await loadArchivedRounds();
+                                                haptics.success();
                                                 toast.success(`✅ Caricate le 10 partite della Giornata ${selectedRound}!`);
                                             } else {
+                                                haptics.warning();
                                                 toast.error(res.message);
                                             }
                                             setLoading(false);
@@ -412,73 +420,78 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
                                     </button>
                                 </div>
                             </div>
-                            <div className="grid gap-4">
+                            <div className="grid gap-2.5">
                                 {matchday.matches.map((m, idx) => (
-                                    <div key={idx} className={`bg-white/5 p-3.5 md:p-5 rounded-2xl border transition-all flex flex-col lg:flex-row items-center gap-4 group ${matchday.jollyMatchIndex === idx ? 'border-[#5d8aa8] bg-[#5d8aa8]/5' : 'border-white/5 hover:border-[#dfff00]/30'}`}>
-                                        <div className="flex items-center gap-3 w-full lg:w-auto">
-                                            <div className="flex flex-col items-center">
-                                                <span className={`text-2xl font-black italic font-mono transition-all ${matchday.jollyMatchIndex === idx ? 'text-[#dfff00]' : 'text-white/20'}`}>
+                                    <div key={idx} className={`bg-white/5 p-2.5 md:px-4 md:py-2.5 rounded-xl border transition-all flex flex-col lg:flex-row items-center gap-2.5 group ${matchday.jollyMatchIndex === idx ? 'border-[#5d8aa8] bg-[#5d8aa8]/5' : 'border-white/5 hover:border-[#dfff00]/30'}`}>
+                                        <div className="flex items-center justify-between lg:justify-start gap-2 w-full lg:w-auto shrink-0">
+                                            <div className="flex items-center gap-1.5">
+                                                <span className={`text-base md:text-lg font-black italic font-mono transition-all min-w-[26px] ${matchday.jollyMatchIndex === idx ? 'text-[#dfff00]' : 'text-white/25'}`}>
                                                     #{idx + 1}
                                                 </span>
                                                 {idx < 10 && (
                                                     <button
                                                         onClick={async () => {
+                                                            haptics.tap();
                                                             const res = await gameService.updateJollyMatch(matchday.id, idx);
                                                             if (res.success) {
                                                                 setMatchday({ ...matchday, jollyMatchIndex: idx });
+                                                                haptics.success();
                                                                 toast.success(`Match #${idx + 1} impostato come JOLLY ⭐`, {
                                                                     description: "Il calcolo dei punti speciali verrà applicato in FB Lega."
                                                                 });
                                                             }
                                                         }}
-                                                        className={`mt-1 p-1.5 rounded-lg border transition-all ${matchday.jollyMatchIndex === idx
+                                                        className={`p-1 rounded-md border transition-all ${matchday.jollyMatchIndex === idx
                                                             ? 'bg-[#5d8aa8] border-[#5d8aa8] text-white shadow-[0_0_10px_rgba(93,138,168,0.5)]'
                                                             : 'bg-white/5 border-white/10 text-gray-500 hover:border-[#5d8aa8] hover:text-[#5d8aa8]'
                                                             }`}
                                                         title="Imposta come Match Jolly (Solo Lega)"
                                                     >
-                                                        <Star size={14} fill={matchday.jollyMatchIndex === idx ? "currentColor" : "none"} />
+                                                        <Star size={12} fill={matchday.jollyMatchIndex === idx ? "currentColor" : "none"} />
                                                     </button>
                                                 )}
                                             </div>
-                                            <div className="lg:hidden bg-black/40 px-3 py-1 rounded-full text-[9px] font-black uppercase text-gray-400 border border-white/5 flex-1 text-center">
+                                            <div className="lg:hidden bg-black/40 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase text-gray-400 border border-white/5">
                                                 {m.league}
                                             </div>
                                         </div>
 
-                                        <div className="flex-1 w-full grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-3">
+                                        <div className="flex-1 w-full grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 md:gap-2">
                                             <input
                                                 type="text"
                                                 value={m.home}
+                                                onFocus={() => haptics.tap()}
                                                 onChange={(e) => handleUpdateMatch(idx, 'home', e.target.value)}
-                                                className="bg-black/40 border border-white/10 rounded-lg px-4 py-2.5 text-white font-black text-base text-center md:text-left focus:border-[#dfff00] outline-none transition-colors"
+                                                className="min-w-0 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-black text-xs sm:text-sm text-center md:text-left focus:border-[#dfff00] outline-none transition-colors"
                                             />
-                                            <span className="text-[#dfff00] font-black italic text-[10px] opacity-40 text-center uppercase">VS</span>
+                                            <span className="text-[#dfff00] font-black italic text-[9px] opacity-40 text-center uppercase">VS</span>
                                             <input
                                                 type="text"
                                                 value={m.away}
+                                                onFocus={() => haptics.tap()}
                                                 onChange={(e) => handleUpdateMatch(idx, 'away', e.target.value)}
-                                                className="bg-black/40 border border-white/10 rounded-lg px-4 py-2.5 text-white font-black text-base text-center md:text-right focus:border-[#dfff00] outline-none transition-colors"
+                                                className="min-w-0 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-black text-xs sm:text-sm text-center md:text-right focus:border-[#dfff00] outline-none transition-colors"
                                             />
                                         </div>
 
-                                        <div className="hidden lg:block bg-black/40 px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest text-gray-400 border border-white/5 min-w-[90px] text-center">
+                                        <div className="hidden lg:block bg-black/40 px-2.5 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest text-gray-400 border border-white/5 min-w-[75px] text-center">
                                             {m.league}
                                         </div>
 
                                         {/* Result Buttons */}
-                                        <div className="flex gap-2 bg-black/40 p-2 rounded-xl border border-white/10 w-full lg:w-auto">
+                                        <div className="flex gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10 w-full lg:w-auto shrink-0">
                                             {['1', 'X', '2'].map(res => (
                                                 <button
                                                     key={res}
                                                     onClick={() => {
+                                                        haptics.tap();
                                                         gameService.updateMatchResult(idx, res);
                                                         const newResults = [...matchday.results];
                                                         newResults[idx] = res;
                                                         setMatchday({ ...matchday, results: newResults });
                                                     }}
-                                                    className={`h-14 lg:h-11 w-full lg:w-11 rounded-lg font-black text-lg transition-all ${matchday.results[idx] === res
-                                                        ? 'bg-[#dfff00] text-black shadow-[0_0_12px_rgba(223,255,0,0.4)] scale-105'
+                                                    className={`h-9 w-full lg:w-9 rounded-lg font-black text-sm transition-all ${matchday.results[idx] === res
+                                                        ? 'bg-[#dfff00] text-black shadow-[0_0_10px_rgba(223,255,0,0.4)] scale-105'
                                                         : 'text-gray-500 hover:text-white hover:bg-white/10'
                                                         }`}
                                                 >
@@ -487,12 +500,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
                                             ))}
                                             <button
                                                 onClick={() => {
+                                                    haptics.tap();
                                                     gameService.updateMatchResult(idx, null);
                                                     const newResults = [...matchday.results];
                                                     newResults[idx] = null;
                                                     setMatchday({ ...matchday, results: newResults });
                                                 }}
-                                                className="h-14 lg:h-11 w-14 lg:w-11 rounded-lg bg-transparent border border-white/5 flex items-center justify-center text-gray-600 hover:text-red-500 hover:border-red-500/50 transition-all"
+                                                className="h-9 w-10 lg:w-9 shrink-0 rounded-lg bg-transparent border border-white/5 flex items-center justify-center text-sm text-gray-600 hover:text-red-500 hover:border-red-500/50 transition-all"
                                             >
                                                 ↺
                                             </button>
