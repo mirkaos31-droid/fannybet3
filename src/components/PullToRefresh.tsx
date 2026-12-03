@@ -17,7 +17,15 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ onRefresh, childre
     const containerRef = useRef<HTMLDivElement>(null);
 
     const handleTouchStart = (e: React.TouchEvent) => {
-        if (isRefreshing) return;
+        if (isRefreshing || e.touches.length !== 1) return;
+
+        // Do not intercept if a nested scrollable element (like a modal or canvas) is scrolled
+        let node = e.target as HTMLElement | null;
+        while (node && node !== containerRef.current) {
+            if (node.scrollTop > 0) return;
+            node = node.parentElement;
+        }
+
         // Only allow pull-to-refresh if user is at the very top of scroll
         const scrollEl = containerRef.current?.closest('.overflow-y-auto') || window;
         const currentScroll = 'scrollTop' in scrollEl ? scrollEl.scrollTop : window.scrollY;
@@ -30,8 +38,20 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ onRefresh, childre
 
     const handleTouchMove = (e: React.TouchEvent) => {
         if (!isPullingRef.current || isRefreshing) return;
+        if (e.touches.length !== 1) {
+            isPullingRef.current = false;
+            setPullDistance(0);
+            return;
+        }
         const currentY = e.touches[0].clientY;
         const diff = currentY - startYRef.current;
+
+        if (diff < -8) {
+            // User is scrolling down; cancel pull-to-refresh immediately
+            isPullingRef.current = false;
+            if (pullDistance > 0) setPullDistance(0);
+            return;
+        }
 
         if (diff > 0) {
             // Logarithmic/resistance formula so it feels natural
@@ -98,10 +118,14 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ onRefresh, childre
 
             {/* Content */}
             <div
-                style={{
-                    transform: pullDistance > 0 ? `translateY(${pullDistance * 0.25}px)` : 'none',
-                    transition: isPullingRef.current ? 'none' : 'transform 0.2s ease-out'
-                }}
+                style={
+                    pullDistance > 0
+                        ? {
+                              transform: `translateY(${pullDistance * 0.25}px)`,
+                              transition: isPullingRef.current ? 'none' : 'transform 0.2s ease-out'
+                          }
+                        : undefined
+                }
             >
                 {children}
             </div>

@@ -460,7 +460,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
                                             <input
                                                 type="text"
                                                 value={m.home}
-                                                onFocus={() => haptics.tap()}
+                                                onPointerDown={() => haptics.tap()}
                                                 onChange={(e) => handleUpdateMatch(idx, 'home', e.target.value)}
                                                 className="min-w-0 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-black text-xs sm:text-sm text-center md:text-left focus:border-[#dfff00] outline-none transition-colors"
                                             />
@@ -468,7 +468,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
                                             <input
                                                 type="text"
                                                 value={m.away}
-                                                onFocus={() => haptics.tap()}
+                                                onPointerDown={() => haptics.tap()}
                                                 onChange={(e) => handleUpdateMatch(idx, 'away', e.target.value)}
                                                 className="min-w-0 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-white font-black text-xs sm:text-sm text-center md:text-right focus:border-[#dfff00] outline-none transition-colors"
                                             />

@@ -303,10 +303,18 @@ export const MuralesView: React.FC<MuralesViewProps> = ({ onBack, user }) => {
             {/* Canvas Libero 2D a Parete Infinito con Coordinate Reali */}
             <main
                 ref={mainRef}
-                className="flex-1 w-full overflow-x-auto overflow-y-auto custom-scrollbar relative"
+                className="flex-1 w-full overflow-x-auto overflow-y-auto custom-scrollbar relative touch-pan-x touch-pan-y overscroll-contain"
+                style={{ WebkitOverflowScrolling: 'touch' }}
                 onClick={handleWallClick}
                 title="Tocca qualsiasi punto libero del muro per piazzare la tua scritta"
             >
+                <div
+                    style={{
+                        width: `${Math.round(2600 * zoom)}px`,
+                        height: `${Math.round(2200 * zoom)}px`,
+                    }}
+                    className="relative shrink-0"
+                >
                 <div
                     ref={containerRef}
                     style={{
@@ -445,6 +453,7 @@ export const MuralesView: React.FC<MuralesViewProps> = ({ onBack, user }) => {
                             </div>
                         );
                     })}
+                </div>
                 </div>
             </main>
 

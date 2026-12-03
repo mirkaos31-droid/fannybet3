@@ -1,40 +1,83 @@
 /**
  * Modern Mobile Haptic Feedback Utility
- * Uses the native Navigator Vibration API when available on iOS/Android PWAs.
+ * - Android / Chrome: Uses Navigator Vibration API
+ * - iOS / Safari 17.4+: Uses native WebKit <input type="checkbox" switch> Taptic Engine trigger
  */
+
+let iosSwitchLabel: HTMLLabelElement | null = null;
+
+const isIOSDevice = (): boolean => {
+    if (typeof navigator === 'undefined') return false;
+    return (
+        /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    );
+};
+
+const triggerIOSSwitchHaptic = () => {
+    if (typeof document === 'undefined' || !document.body) return;
+    try {
+        if (!iosSwitchLabel) {
+            const id = 'fanny-ios-haptic-switch';
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.id = id;
+            input.setAttribute('switch', '');
+            input.setAttribute('aria-hidden', 'true');
+            input.tabIndex = -1;
+            input.style.cssText =
+                'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0.001;pointer-events:none;margin:0;padding:0;z-index:-1;';
+
+            const label = document.createElement('label');
+            label.htmlFor = id;
+            label.setAttribute('aria-hidden', 'true');
+            label.style.cssText =
+                'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0.001;pointer-events:none;margin:0;padding:0;z-index:-1;';
+
+            label.appendChild(input);
+            document.body.appendChild(label);
+            iosSwitchLabel = label;
+        }
+        iosSwitchLabel.click();
+    } catch {
+        // Ignore silent failures on unsupported browsers
+    }
+};
+
+const vibrateOrFallback = (pattern: number | number[]) => {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+            const triggered = navigator.vibrate(pattern);
+            if (triggered) return;
+        } catch {
+            // Fall through to iOS fallback if needed
+        }
+    }
+
+    if (isIOSDevice()) {
+        triggerIOSSwitchHaptic();
+    }
+};
+
 export const haptics = {
     /**
-     * Very subtle tap (10-12ms) for 1-X-2 selections, tab switches, and likes
+     * Crisp subtle tap (25ms on Android, Taptic Engine on iOS 17.4+)
      */
     tap: () => {
-        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-            try {
-                navigator.vibrate(12);
-            } catch {
-                // Ignore silent failures if vibration is disabled by OS/browser
-            }
-        }
+        vibrateOrFallback(25);
     },
 
     /**
-     * Crisp double vibration for confirmation, saved bets, or winning events
+     * Distinct double vibration for confirmation, saved bets, or winning events
      */
     success: () => {
-        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-            try {
-                navigator.vibrate([18, 40, 25]);
-            } catch {}
-        }
+        vibrateOrFallback([30, 45, 40]);
     },
 
     /**
-     * Distinct pulse for errors or warning events
+     * Strong pulse for errors or warning events
      */
     warning: () => {
-        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-            try {
-                navigator.vibrate([35, 50, 35]);
-            } catch {}
-        }
+        vibrateOrFallback([45, 50, 45]);
     }
 };

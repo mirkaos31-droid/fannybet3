@@ -183,22 +183,27 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({ user, onBalanceUpd
                 </div>
             )}
 
+            {view === 'FB_LEGA' && (
+                <div className="fixed inset-0 z-[-1] overflow-hidden pointer-events-none bg-[#020508]">
+                    <div
+                        className="absolute -inset-[10%] opacity-[0.55] bg-cover bg-center bg-no-repeat scale-[0.8]"
+                        style={{ backgroundImage: `url('/lega_bg.png')` }}
+                    ></div>
+                    <div className="absolute inset-0 bg-gradient-to-b from-[#0a1f12]/60 via-transparent to-[#020508]/90"></div>
+                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgba(2,5,8,0.85)_100%)]"></div>
+                    <div className="mesh-glow bg-[#bfff00]/15 -top-48 -right-48 animate-pulse-slow"></div>
+                    <div className="mesh-glow bg-[#00ffaa]/5 bottom-0 -left-48 animate-float-slow"></div>
+                </div>
+            )}
+
+            {view === 'CARDS' ? (
+                <div className="relative animate-fade-in">
+                    <MuralesView onBack={() => setView('HOME')} user={user} />
+                </div>
+            ) : (
             <PullToRefresh onRefresh={loadData}>
                 <div className={`space-y-6 md:space-y-12 animate-fade-in no-scrollbar pb-24 md:pb-10`}>
                 {/* Fallback to global body background with minimal embossed neon blue style */}
-
-                {view === 'FB_LEGA' && (
-                    <div className="fixed inset-0 z-[-1] overflow-hidden pointer-events-none bg-[#020508]">
-                        <div
-                            className="absolute -inset-[10%] opacity-[0.55] bg-cover bg-center bg-no-repeat scale-[0.8]"
-                            style={{ backgroundImage: `url('/lega_bg.png')` }}
-                        ></div>
-                        <div className="absolute inset-0 bg-gradient-to-b from-[#0a1f12]/60 via-transparent to-[#020508]/90"></div>
-                        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_30%,rgba(2,5,8,0.85)_100%)]"></div>
-                        <div className="mesh-glow bg-[#bfff00]/15 -top-48 -right-48 animate-pulse-slow"></div>
-                        <div className="mesh-glow bg-[#00ffaa]/5 bottom-0 -left-48 animate-float-slow"></div>
-                    </div>
-                )}
 
 
 
@@ -224,7 +229,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({ user, onBalanceUpd
                     </div>
                 )}
 
-                {view !== 'HOME' && view !== 'CARDS' && (
+                {view !== 'HOME' && (
                     <div className="py-4 md:py-12 text-center animate-fade-in px-2">
                         <h1 className="text-2xl sm:text-4xl md:text-8xl font-display font-black italic tracking-tighter uppercase text-white/90 drop-shadow-[0_0_20px_rgba(255,255,255,0.1)]">
                             {view === 'SURVIVAL' && 'SURVIVAL MODE'}
@@ -234,7 +239,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({ user, onBalanceUpd
                     </div>
                 )}
 
-                {view !== 'HOME' && view !== 'CARDS' && (
+                {view !== 'HOME' && (
                     <div className="flex justify-center sticky top-10 md:top-6 z-20 px-2 md:px-4">
                         <div className="liquid-glass !p-0.5 md:!p-1.5 !rounded-full inline-block backdrop-blur-[40px] border-white/10 shadow-3xl">
                             <NavigationBar
@@ -408,13 +413,9 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({ user, onBalanceUpd
                         </ErrorBoundary>
                     </div>
                 )}
-                {view === 'CARDS' && (
-                    <div className="relative animate-fade-in">
-                        <MuralesView onBack={() => setView('HOME')} user={user} />
-                    </div>
-                )}
                 </div>
             </PullToRefresh>
+            )}
 
             <div className="fixed bottom-1 right-1 text-[8px] font-mono text-white/10 select-none pointer-events-none z-[1000]">
                 v2026.02.06.1612
