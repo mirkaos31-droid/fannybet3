@@ -3,6 +3,7 @@ import { Trophy, X, ChevronDown, ChevronUp, Loader2, ArrowLeft } from 'lucide-re
 import type { FBLeagueParticipant, Matchday } from '../types';
 import { gameService } from '../services/gameService';
 import { BonusBadges } from './BonusBadges';
+import { haptics } from '../utils/haptics';
 
 interface LeaderboardModalProps {
     isOpen: boolean;
@@ -47,7 +48,10 @@ const ParticipantRow: React.FC<ParticipantRowProps> = React.memo(({
             {/* Outer wrapper provides the continuous electric-blue slanted border */}
             {/* FIX ANDROID: replaced clip-path:polygon with skewX transform — avoids GPU layer thrashing on Android Chrome */}
             <div
-                onClick={() => onExpand(p.user_id)}
+                onClick={() => {
+                    haptics.tap();
+                    onExpand(p.user_id);
+                }}
                 style={{ transform: 'skewX(-2deg)', willChange: 'transform' }}
                 className={`p-[2px] transition-all duration-300 cursor-pointer select-none overflow-hidden ${
                     isMe
@@ -117,17 +121,25 @@ const ParticipantRow: React.FC<ParticipantRowProps> = React.memo(({
 
                     {/* Right side: Points display */}
                     <div className="flex flex-col items-end shrink-0 pl-2">
-                        <span className="text-2xl sm:text-3xl font-black italic tracking-tighter text-[#00f0ff] drop-shadow-[0_0_12px_rgba(0,240,255,0.6)] leading-none">
-                            {p.total_points}
-                        </span>
+                        <div className="flex items-baseline gap-1">
+                            <span className="text-2xl sm:text-3xl font-black italic tracking-tighter text-[#00f0ff] drop-shadow-[0_0_12px_rgba(0,240,255,0.6)] leading-none">
+                                {p.total_points}
+                            </span>
+                            <span className="text-[10px] sm:text-xs font-black uppercase text-[#00d4ff]/80 tracking-wider">
+                                PT.
+                            </span>
+                        </div>
                         {p.live_points !== undefined && p.live_points > 0 && (
-                            <span className="text-[9px] font-black text-[#00f0ff] bg-[#00f0ff]/15 border border-[#00f0ff]/40 px-1.5 py-0.5 mt-1 tracking-wider shadow-[0_0_8px_rgba(0,240,255,0.4)] animate-pulse">
+                            <span
+                                className={`text-[9px] font-black px-1.5 py-0.5 mt-1 tracking-wider rounded ${
+                                    matchday?.status === 'ARCHIVED'
+                                        ? 'text-[#00f0ff] bg-[#00f0ff]/15 border border-[#00f0ff]/40 shadow-[0_0_8px_rgba(0,240,255,0.4)]'
+                                        : 'text-[#22ff66] bg-emerald-500/20 border border-[#22ff66]/70 shadow-[0_0_12px_rgba(34,255,102,0.55)] animate-pulse'
+                                }`}
+                            >
                                 +{p.live_points} {matchday?.status === 'ARCHIVED' ? 'PT' : 'LIVE'}
                             </span>
                         )}
-                        <span className="text-[8px] font-black uppercase text-[#00d4ff]/70 tracking-[0.25em] mt-0.5">
-                            PUNTI
-                        </span>
                     </div>
                 </div>
             </div>

@@ -14,31 +14,51 @@ const isIOSDevice = (): boolean => {
     );
 };
 
+const ensureIOSSwitchLabel = (): HTMLLabelElement | null => {
+    if (typeof document === 'undefined' || !document.body) return null;
+    if (iosSwitchLabel && document.body.contains(iosSwitchLabel)) return iosSwitchLabel;
+
+    const id = 'fanny-ios-haptic-switch';
+    const existing = document.getElementById(id)?.parentElement as HTMLLabelElement | null;
+    if (existing) {
+        iosSwitchLabel = existing;
+        return iosSwitchLabel;
+    }
+
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.id = id;
+    input.setAttribute('switch', '');
+    input.setAttribute('aria-hidden', 'true');
+    input.tabIndex = -1;
+    input.style.cssText =
+        'position:fixed;top:0;left:0;width:2px;height:2px;opacity:0.01;pointer-events:none;margin:0;padding:0;';
+
+    const label = document.createElement('label');
+    label.htmlFor = id;
+    label.setAttribute('aria-hidden', 'true');
+    label.style.cssText =
+        'position:fixed;top:0;left:0;width:2px;height:2px;opacity:0.01;pointer-events:none;margin:0;padding:0;';
+
+    label.appendChild(input);
+    document.body.appendChild(label);
+    iosSwitchLabel = label;
+    return iosSwitchLabel;
+};
+
+// Pre-mount switch on iOS so WebKit lays it out before the very first user tap
+if (typeof window !== 'undefined' && isIOSDevice()) {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => ensureIOSSwitchLabel(), { once: true });
+    } else {
+        ensureIOSSwitchLabel();
+    }
+}
+
 const triggerIOSSwitchHaptic = () => {
-    if (typeof document === 'undefined' || !document.body) return;
     try {
-        if (!iosSwitchLabel) {
-            const id = 'fanny-ios-haptic-switch';
-            const input = document.createElement('input');
-            input.type = 'checkbox';
-            input.id = id;
-            input.setAttribute('switch', '');
-            input.setAttribute('aria-hidden', 'true');
-            input.tabIndex = -1;
-            input.style.cssText =
-                'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0.001;pointer-events:none;margin:0;padding:0;z-index:-1;';
-
-            const label = document.createElement('label');
-            label.htmlFor = id;
-            label.setAttribute('aria-hidden', 'true');
-            label.style.cssText =
-                'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0.001;pointer-events:none;margin:0;padding:0;z-index:-1;';
-
-            label.appendChild(input);
-            document.body.appendChild(label);
-            iosSwitchLabel = label;
-        }
-        iosSwitchLabel.click();
+        const label = ensureIOSSwitchLabel();
+        label?.click();
     } catch {
         // Ignore silent failures on unsupported browsers
     }
