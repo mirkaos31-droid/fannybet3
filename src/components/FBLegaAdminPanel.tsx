@@ -2,10 +2,11 @@ import { useState, useEffect, useCallback } from 'react';
 import { gameService } from '../services/gameService';
 import { fbLegaService } from '../services/fbLegaService';
 import { fannyBotService } from '../services/fannyBotService';
+import { adminShareService } from '../services/adminShareService';
 
 import type { FBLeague, Matchday } from '../types';
 import { toast } from 'sonner';
-import { Trophy, Play, Gift, Loader2, Settings2, ChevronDown, ChevronUp, AlertTriangle } from 'lucide-react';
+import { Trophy, Play, Gift, Loader2, Settings2, ChevronDown, ChevronUp, AlertTriangle, Share2 } from 'lucide-react';
 
 const SERIE_A_TOTAL_ROUNDS = 38;
 
@@ -41,6 +42,7 @@ export const FBLegaAdminPanel = () => {
 
     // Edit prize dist state per league
     const [editingPrizeDist, setEditingPrizeDist] = useState<number | null>(null);
+    const [lastResolvedMdByLeague, setLastResolvedMdByLeague] = useState<Record<number, number>>({});
 
 
     // Computes balanced default tranches for a given duration
@@ -173,6 +175,7 @@ export const FBLegaAdminPanel = () => {
 
             const result = await gameService.resolveRound(leagueId, targetMD.matchday_id);
             if (result.success) {
+                setLastResolvedMdByLeague(prev => ({ ...prev, [leagueId]: targetMD.matchday_id }));
                 toast.success(`${result.message} (${result.resolved_count} pronostici processati)`);
                 loadLeagues();
 
@@ -583,6 +586,31 @@ export const FBLegaAdminPanel = () => {
                                     >
                                         {actionLoading === league.id ? <Loader2 className="animate-spin" size={14} /> : <Play size={14} />}
                                         Risolvi Round
+                                    </button>
+
+                                    <button
+                                        onClick={async () => {
+                                            const targetMdId = lastResolvedMdByLeague[league.id] ?? matchday?.id;
+                                            const res = await adminShareService.shareBestSlip(targetMdId, league.id);
+                                            if (res.success) {
+                                                if (res.method === 'native') {
+                                                    toast.success('Schedina MVP condivisa! 📲👑');
+                                                } else {
+                                                    toast.success('Schedina MVP copiata negli appunti! Incollala su WhatsApp o Telegram 📋🔥');
+                                                }
+                                            } else {
+                                                toast.error(res.error || 'Nessun pronostico trovato per questa lega.');
+                                            }
+                                        }}
+                                        className={`flex-1 md:flex-none flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-black uppercase text-[10px] tracking-widest transition-all cursor-pointer ${
+                                            lastResolvedMdByLeague[league.id]
+                                                ? 'bg-emerald-500 text-black shadow-[0_0_18px_rgba(16,185,129,0.5)] hover:brightness-110 animate-pulse'
+                                                : 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+                                        }`}
+                                        title="Condividi miglior schedina dell'ultimo round su WhatsApp o Telegram"
+                                    >
+                                        <Share2 size={14} />
+                                        📲 Condividi MVP
                                     </button>
 
                                     <button

@@ -4,12 +4,11 @@ import type { Matchday } from '../types';
 import { SurvivalAdminPanel } from './SurvivalAdminPanel';
 import { UserManagementPanel } from './UserManagementPanel';
 import { FBLegaAdminPanel } from './FBLegaAdminPanel';
-import { Star, Calendar, Sparkles, Share2 } from 'lucide-react';
+import { Star, Calendar, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { SERIE_A_SCHEDULE_2026_2027 } from '../data/serieA2026_2027';
 import { communityFeedService } from '../services/communityFeedService';
 import { fannyBotService } from '../services/fannyBotService';
-import { adminShareService } from '../services/adminShareService';
 import { haptics } from '../utils/haptics';
 import type { CommunityPostType } from '../types';
 
@@ -241,7 +240,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                             <div className="bg-transparent text-white p-5 md:p-8 rounded-[24px] border-2 border-[#dfff00] shadow-[0_0_20px_rgba(223,255,0,0.1)] space-y-4 relative overflow-hidden group">
                                 <div className="absolute inset-0 bg-[#dfff00]/5 -z-10 group-hover:bg-[#dfff00]/10 transition-colors duration-500"></div>
-                            <div className="space-y-1">
+                                <div className="space-y-1">
                                     <label className="text-[9px] font-black uppercase tracking-widest text-[#dfff00]/80">⏰ Deadline Giornata (Ora Locale)</label>
                                     <div className="relative">
                                         <input
@@ -325,25 +324,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
                                         📂 Archivia & Processa
                                     </button>
                                 </div>
-
-                                <button
-                                    onClick={async () => {
-                                        const res = await adminShareService.shareBestSlip(matchday?.id);
-                                        if (res.success) {
-                                            if (res.method === 'native') {
-                                                toast.success('Schedina MVP condivisa con successo! 📲👑');
-                                            } else {
-                                                toast.success('Schedina MVP copiata negli appunti! Incollala su WhatsApp o Telegram 📋🔥');
-                                            }
-                                        } else {
-                                            toast.error(res.error || 'Nessun pronostico registrato per questa giornata.');
-                                        }
-                                    }}
-                                    className="w-full mt-3 bg-gradient-to-r from-emerald-500/20 to-teal-500/20 border border-emerald-500/40 text-emerald-300 hover:text-white hover:bg-emerald-500/30 py-3 rounded-2xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-all shadow-[0_0_15px_rgba(16,185,129,0.15)] active:scale-95 cursor-pointer"
-                                >
-                                    <Share2 size={16} />
-                                    📲 Condividi MVP Giornata sul Gruppo
-                                </button>
                             </div>
                         </div>
 
@@ -352,7 +332,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
                                 <div>
                                     <h3 className="text-2xl font-black italic uppercase tracking-tighter text-white flex items-center gap-3">
-                                        Match Editor (10 Match Serie A) 
+                                        Match Editor (10 Match Serie A)
                                         <span className="text-[10px] font-bold bg-[#dfff00] text-black px-2 py-0.5 rounded-full not-italic tracking-normal">Active</span>
                                         {currentActiveRound && (
                                             <span className="text-xs font-mono font-bold text-[#dfff00] bg-[#dfff00]/10 border border-[#dfff00]/30 px-2.5 py-0.5 rounded-lg">
@@ -599,31 +579,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
                             <div className="flex flex-wrap gap-2">
                                 <button
                                     type="button"
-                                    onClick={async () => {
-                                        const res = await adminShareService.shareBestSlip(matchday?.id);
-                                        if (res.success) {
-                                            if (res.method === 'native') {
-                                                toast.success('Schedina MVP condivisa! 📲👑');
-                                            } else {
-                                                toast.success('Schedina MVP copiata negli appunti! Incollala su WhatsApp o Telegram 📋🔥');
-                                            }
-                                        } else {
-                                            toast.error(res.error || 'Nessun pronostico trovato per la giornata.');
-                                        }
-                                    }}
-                                    className="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-xs font-bold text-emerald-300 hover:bg-emerald-500/30 transition flex items-center gap-1 cursor-pointer"
-                                >
-                                    📲 Condividi MVP su WhatsApp/TG
-                                </button>
-                                <button
-                                    type="button"
                                     onClick={() => {
                                         if (matchday?.deadline) {
                                             const diffMs = new Date(matchday.deadline).getTime() - Date.now();
                                             const totalHours = Math.floor(diffMs / 3600000);
                                             const totalMinutes = Math.floor((diffMs % 3600000) / 60000);
-                                            const timeString = diffMs > 0 
-                                                ? (totalHours > 24 ? `circa ${Math.floor(totalHours/24)} giorni` : `${totalHours}h e ${totalMinutes}m`)
+                                            const timeString = diffMs > 0
+                                                ? (totalHours > 24 ? `circa ${Math.floor(totalHours / 24)} giorni` : `${totalHours}h e ${totalMinutes}m`)
                                                 : 'pochissimo tempo';
                                             setBotTitle(`⏰ ATTENZIONE FANNIES: SCADENZA ROUND ${matchday.id}`);
                                             setBotContent(`Attenzione Fannies: mancano ${timeString} al fischio d'inizio! Chi non consegna la schedina si candida ufficialmente al Cucchiaio di Legno. Correte a salvare i pronostici! ⏳⚽`);

@@ -5,67 +5,166 @@ import type { Matchday } from '../types';
 export interface BestSlipData {
     username: string;
     score: number;
+    correctCount: number;
     totalMatches: number;
     predictions: string[];
     matches: { home: string; away: string }[];
     results: (string | null)[];
     roundId: number;
+    leagueName?: string;
 }
+
+const computeSlipScore = (
+    predictions: string[],
+    results: (string | null)[],
+    rules: Record<string, unknown> | null,
+    jollyIdx?: number | null,
+    secretIdx?: number | null
+): { score: number; correctCount: number } => {
+    let score = 0;
+    let correctCount = 0;
+    let currentStreak = 0;
+    let hasStrike = false;
+
+    const total = Math.min(10, results.length);
+    for (let i = 0; i < total; i++) {
+        const res = results[i];
+        const pred = predictions[i];
+        if (res && pred && pred === res) {
+            correctCount++;
+            currentStreak++;
+            if (currentStreak >= 3) hasStrike = true;
+
+            const ruleVal = rules && res in rules ? Number(rules[res]) : NaN;
+            const basePts = !isNaN(ruleVal) ? ruleVal : 1;
+            score += secretIdx === i ? basePts * 2 : basePts;
+
+            if (jollyIdx !== null && jollyIdx !== undefined && jollyIdx === i) {
+                score += 2;
+            }
+        } else {
+            currentStreak = 0;
+        }
+    }
+
+    if (hasStrike) score += 3;
+    if (correctCount === 10) score += 10;
+
+    return { score, correctCount };
+};
 
 export const adminShareService = {
     /**
-     * Retrieve the top-performing prediction slip for a matchday
+     * Retrieve the top-performing prediction slip for a matchday (or latest played matchday with picks)
      */
-    async getBestSlip(matchdayId?: number): Promise<BestSlipData | null> {
+    async getBestSlip(matchdayId?: number, leagueId?: number): Promise<BestSlipData | null> {
         try {
-            // 1. Get Matchday details
-            let md: Matchday | null = null;
-            if (matchdayId) {
-                md = await commonService.getMatchdayById(matchdayId);
-            } else {
-                // Get latest archived or active matchday
-                const { data } = await supabase
-                    .from('matchdays')
-                    .select('*')
-                    .order('id', { ascending: false })
-                    .limit(1)
-                    .single();
-                if (data) {
-                    md = {
-                        id: data.id,
-                        matches: data.matches || [],
-                        results: data.results || [],
-                        status: data.status,
-                        deadline: data.deadline,
-                        superJackpot: data.super_jackpot || 0,
-                        currentPot: data.current_pot || 0,
-                        rolloverPot: data.rollover_pot || 0,
-                        betsLocked: data.bets_locked
-                    };
+            // Helper to fetch picks for a specific matchdayId
+            const fetchPicksForMatchday = async (targetMdId: number) => {
+                let query = supabase
+                    .from('fb_league_picks')
+                    .select('league_id, user_id, predictions, points_earned, secret_match_index')
+                    .eq('matchday_id', targetMdId);
+                if (leagueId) {
+                    query = query.eq('league_id', leagueId);
+                }
+                const { data, error } = await query;
+                if (error) {
+                    console.warn('[adminShareService] fb_league_picks query error:', error);
+                    return [];
+                }
+                return data || [];
+            };
+
+            // 1. Resolve target matchday
+            let md: Matchday | null = matchdayId
+                ? await commonService.getMatchdayById(matchdayId)
+                : await commonService.getMatchday();
+
+            let leaguePicks = md ? await fetchPicksForMatchday(md.id) : [];
+
+            // Check if current matchday has no picks OR has 0 results entered while a previous round has picks + results
+            const mdHasResults = Boolean(md?.results?.some(r => r !== null && r !== ''));
+
+            if (!md || leaguePicks.length === 0 || !mdHasResults) {
+                // Find the most recent matchday_ids that actually have picks in fb_league_picks
+                let recentQuery = supabase
+                    .from('fb_league_picks')
+                    .select('matchday_id')
+                    .order('matchday_id', { ascending: false })
+                    .limit(30);
+                if (leagueId) {
+                    recentQuery = recentQuery.eq('league_id', leagueId);
+                }
+                const { data: recentPickRows } = await recentQuery;
+
+                const candidateMdIds = Array.from(
+                    new Set((recentPickRows || []).map(r => r.matchday_id).filter(Boolean))
+                );
+
+                for (const candId of candidateMdIds) {
+                    const candMd = await commonService.getMatchdayById(candId);
+                    if (!candMd || !candMd.matches?.length) continue;
+                    const candHasResults = candMd.results?.some(r => r !== null && r !== '');
+                    // Prefer a matchday that already has results; otherwise fall back to first with picks
+                    if (candHasResults || leaguePicks.length === 0) {
+                        md = candMd;
+                        leaguePicks = await fetchPicksForMatchday(candMd.id);
+                        if (candHasResults) break;
+                    }
                 }
             }
 
             if (!md || !md.matches || md.matches.length === 0) return null;
 
-            // 2. Query fb_league_picks first (main mode with points_earned)
-            const { data: leaguePicks } = await supabase
-                .from('fb_league_picks')
-                .select('user_id, predictions, points_earned')
-                .eq('matchday_id', md.id)
-                .not('points_earned', 'is', null)
-                .order('points_earned', { ascending: false })
-                .limit(1);
-
             let bestUserId = '';
-            let bestScore = 0;
+            let bestScore = -1;
+            let bestCorrectCount = 0;
             let bestPredictions: string[] = [];
+            let bestLeagueName: string | undefined;
 
-            if (leaguePicks && leaguePicks.length > 0 && leaguePicks[0].points_earned !== null) {
-                bestUserId = leaguePicks[0].user_id;
-                bestScore = leaguePicks[0].points_earned;
-                bestPredictions = leaguePicks[0].predictions || [];
+            if (leaguePicks.length > 0) {
+                // Fetch league names & scoring rules once
+                const uniqueLeagueIds = Array.from(new Set(leaguePicks.map(p => p.league_id).filter(Boolean)));
+                const leagueMap: Record<number, { name: string; scoring_rules: Record<string, unknown> | null }> = {};
+                if (uniqueLeagueIds.length > 0) {
+                    const { data: leaguesData } = await supabase
+                        .from('fb_leagues')
+                        .select('id, name, scoring_rules')
+                        .in('id', uniqueLeagueIds);
+                    (leaguesData || []).forEach(l => {
+                        leagueMap[l.id] = { name: l.name, scoring_rules: l.scoring_rules };
+                    });
+                }
+
+                for (const pick of leaguePicks) {
+                    const preds = (pick.predictions || []) as string[];
+                    const rules = leagueMap[pick.league_id]?.scoring_rules || null;
+                    const computed = computeSlipScore(
+                        preds,
+                        md.results || [],
+                        rules,
+                        md.jollyMatchIndex,
+                        pick.secret_match_index
+                    );
+                    const score =
+                        pick.points_earned !== null && pick.points_earned !== undefined
+                            ? Number(pick.points_earned)
+                            : computed.score;
+
+                    if (
+                        score > bestScore ||
+                        (score === bestScore && computed.correctCount > bestCorrectCount)
+                    ) {
+                        bestScore = score;
+                        bestCorrectCount = computed.correctCount;
+                        bestUserId = pick.user_id;
+                        bestPredictions = preds;
+                        bestLeagueName = leagueMap[pick.league_id]?.name;
+                    }
+                }
             } else {
-                // Fallback: check bets table
+                // Legacy fallback: check bets table
                 const { data: bets } = await supabase
                     .from('bets')
                     .select('user_id, predictions, username')
@@ -73,9 +172,7 @@ export const adminShareService = {
 
                 if (!bets || bets.length === 0) return null;
 
-                let maxScore = -1;
                 let topBet = bets[0];
-
                 for (const b of bets) {
                     let score = 0;
                     (md.results || []).forEach((res, i) => {
@@ -83,16 +180,18 @@ export const adminShareService = {
                             score++;
                         }
                     });
-                    if (score > maxScore) {
-                        maxScore = score;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestCorrectCount = score;
                         topBet = b;
                     }
                 }
 
                 bestUserId = topBet.user_id;
-                bestScore = Math.max(0, maxScore);
                 bestPredictions = topBet.predictions || [];
             }
+
+            if (!bestUserId && bestPredictions.length === 0) return null;
 
             // 3. Get username from profiles
             let username = 'Campione';
@@ -107,12 +206,14 @@ export const adminShareService = {
 
             return {
                 username,
-                score: bestScore,
+                score: Math.max(0, bestScore),
+                correctCount: bestCorrectCount,
                 totalMatches: Math.min(10, md.matches.length),
                 predictions: bestPredictions,
                 matches: md.matches.slice(0, 10).map(m => ({ home: m.home, away: m.away })),
-                results: md.results.slice(0, 10),
-                roundId: md.id
+                results: (md.results || []).slice(0, 10),
+                roundId: md.id,
+                leagueName: bestLeagueName
             };
         } catch (err) {
             console.error('[adminShareService] getBestSlip error:', err);
@@ -127,9 +228,12 @@ export const adminShareService = {
         const lines: string[] = [];
 
         lines.push(`👑 *FANNYBET · MVP ROUND ${data.roundId}* 👑`);
+        if (data.leagueName) {
+            lines.push(`🏟️ *Lega:* ${data.leagueName}`);
+        }
         lines.push(`━━━━━━━━━━━━━━━━━━━━━`);
         lines.push(`🏆 *Vincitore di Giornata:* @${data.username}`);
-        lines.push(`🔥 *Punteggio:* ${data.score} / ${data.totalMatches} PT`);
+        lines.push(`🔥 *Punteggio:* ${data.score} PT (${data.correctCount}/${data.totalMatches} esatti)`);
         lines.push(``);
         lines.push(`📊 *LA SCHEDINA DEL CAMPIONE:*`);
 
@@ -152,9 +256,12 @@ export const adminShareService = {
     /**
      * Share directly via Web Share API or copy to Clipboard
      */
-    async shareBestSlip(matchdayId?: number): Promise<{ success: boolean; method: 'native' | 'clipboard'; error?: string }> {
+    async shareBestSlip(
+        matchdayId?: number,
+        leagueId?: number
+    ): Promise<{ success: boolean; method: 'native' | 'clipboard'; error?: string }> {
         try {
-            const slip = await this.getBestSlip(matchdayId);
+            const slip = await this.getBestSlip(matchdayId, leagueId);
             if (!slip) {
                 return { success: false, method: 'clipboard', error: 'Nessun pronostico registrato per questa giornata.' };
             }
@@ -168,9 +275,9 @@ export const adminShareService = {
                         text: text
                     });
                     return { success: true, method: 'native' };
-                } catch (shareErr: any) {
-                    // If user cancelled the share dialog, treat as handled
-                    if (shareErr.name === 'AbortError') {
+                } catch (shareErr: unknown) {
+                    const err = shareErr as { name?: string };
+                    if (err?.name === 'AbortError') {
                         return { success: true, method: 'native' };
                     }
                     // If native share fails, fallback to clipboard
@@ -184,8 +291,9 @@ export const adminShareService = {
             }
 
             return { success: false, method: 'clipboard', error: 'Funzionalità di condivisione non supportata dal browser.' };
-        } catch (err: any) {
-            return { success: false, method: 'clipboard', error: err.message };
+        } catch (err: unknown) {
+            const e = err as { message?: string };
+            return { success: false, method: 'clipboard', error: e?.message || 'Errore condivisione' };
         }
     }
 };
