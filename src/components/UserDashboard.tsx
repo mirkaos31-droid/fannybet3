@@ -17,6 +17,7 @@ import { CommunityBoardModal } from './CommunityBoardModal';
 import { FeaturedMuralesTag } from './FeaturedMuralesTag';
 import { MatchdayCountdown } from './MatchdayCountdown';
 import { PullToRefresh } from './PullToRefresh';
+import { CommunityConsensusCard } from './CommunityConsensusCard';
 import { fannyBotService } from '../services/fannyBotService';
 
 const SectionHeader: React.FC<{ title: string; subtitle?: string; color?: string }> = ({ title, subtitle, color = "border-white/10" }) => (
@@ -256,11 +257,15 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({ user, onBalanceUpd
 
                 {view === 'HOME' && (
                     <div className="max-w-5xl mx-auto w-full px-2 space-y-8 md:space-y-16">
-                        {/* WIDGET LA CURVA / BREAKING NEWS */}
-                        <CommunityTicker
-                            user={user}
-                            onOpenBoard={() => setShowCommunityBoard(true)}
-                        />
+                        {/* WIDGET LA CURVA / BREAKING NEWS + BOLLETTA COMITIVA */}
+                        <div className="space-y-3 sm:space-y-4">
+                            <CommunityTicker
+                                user={user}
+                                onOpenBoard={() => setShowCommunityBoard(true)}
+                            />
+
+                            <CommunityConsensusCard matchday={matchday} />
+                        </div>
 
                         {/* SECTION 1: EVENTI SPECIALI - visible to all users */}
                         {showWorldCup && (

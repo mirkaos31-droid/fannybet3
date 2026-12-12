@@ -19,8 +19,9 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ onRefresh, childre
     const handleTouchStart = (e: React.TouchEvent) => {
         if (isRefreshing || e.touches.length !== 1) return;
 
-        // Do not intercept if a nested scrollable element (like a modal or canvas) is scrolled
+        // Do not intercept if touch started inside a fixed modal/overlay or scrolled container
         let node = e.target as HTMLElement | null;
+        if (node?.closest('.fixed')) return;
         while (node && node !== containerRef.current) {
             if (node.scrollTop > 0) return;
             node = node.parentElement;
