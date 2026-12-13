@@ -6,7 +6,7 @@ import { UserManagementPanel } from './UserManagementPanel';
 import { FBLegaAdminPanel } from './FBLegaAdminPanel';
 import { Star, Calendar, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
-import { SERIE_A_SCHEDULE_2026_2027 } from '../data/serieA2026_2027';
+import { SERIE_A_SCHEDULE_2026_2027, getSerieARoundNumber } from '../data/serieA2026_2027';
 import { communityFeedService } from '../services/communityFeedService';
 import { fannyBotService } from '../services/fannyBotService';
 import { haptics } from '../utils/haptics';
@@ -84,20 +84,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
     }, [availableRounds, selectedRound]);
 
     // Detect currently loaded round for active matchday
-    const currentActiveRound = React.useMemo(() => {
-        if (!matchday || !matchday.matches || matchday.matches.length < 5) return null;
-        for (const [roundStr, schedMatches] of Object.entries(SERIE_A_SCHEDULE_2026_2027)) {
-            const r = parseInt(roundStr);
-            const matchCount = matchday.matches.filter(m =>
-                schedMatches.some(sm =>
-                    sm.home.trim().toUpperCase() === m.home?.trim()?.toUpperCase() &&
-                    sm.away.trim().toUpperCase() === m.away?.trim()?.toUpperCase()
-                )
-            ).length;
-            if (matchCount >= 5) return r;
-        }
-        return null;
-    }, [matchday]);
+    const currentActiveRound = React.useMemo(
+        () => getSerieARoundNumber(matchday?.matches),
+        [matchday]
+    );
 
     // Helper to format date for datetime-local input (handling local timezone)
     const formatForInput = (isoString: string) => {
@@ -598,6 +588,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onToggleView, in
                                     className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-gray-300 hover:text-cyan-300 hover:bg-white/10 transition"
                                 >
                                     ⏳ Scadenza Schedine
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={async () => {
+                                        toast.loading('Analisi Bolletta Comitiva in corso...');
+                                        const res = await fannyBotService.postConsensusSlipReport(matchday?.id, true);
+                                        toast.dismiss();
+                                        if (res.success) {
+                                            toast.success('Bilancio Bolletta Comitiva pubblicato in Curva! 🎲🤖');
+                                        } else {
+                                            toast.error(res.error || 'Impossibile pubblicare il bilancio.');
+                                        }
+                                    }}
+                                    className="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-xs font-bold text-emerald-300 hover:bg-emerald-500/30 transition flex items-center gap-1 cursor-pointer"
+                                >
+                                    🎲 Esito Bolletta Comitiva
                                 </button>
                                 <button
                                     type="button"

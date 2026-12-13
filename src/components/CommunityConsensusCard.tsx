@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Sparkles, Ticket, Copy, Share2, X, ChevronRight, Lock } from 'lucide-react';
 import type { Matchday } from '../types';
 import { consensusSlipService, type ConsensusSlipData } from '../services/consensusSlipService';
+import { getSerieARoundNumber } from '../data/serieA2026_2027';
 import { toast } from 'sonner';
 import { haptics } from '../utils/haptics';
 
@@ -43,6 +44,8 @@ export const CommunityConsensusCard: React.FC<CommunityConsensusCardProps> = ({ 
 
     const totalSlips = data?.totalSlips ?? 0;
     const isReady = Boolean(data && totalSlips >= MIN_SLIPS_REQUIRED);
+    const serieARound = data?.serieARound ?? getSerieARoundNumber(matchday.matches);
+    const roundLabel = serieARound ? `${serieARound}ª Giornata Serie A` : 'Giornata in corso';
 
     const handleCopy = async () => {
         if (!data) return;
@@ -63,7 +66,7 @@ export const CommunityConsensusCard: React.FC<CommunityConsensusCardProps> = ({ 
         if (typeof navigator !== 'undefined' && navigator.share) {
             try {
                 await navigator.share({
-                    title: `🎲 Bolletta Comitiva - Round ${data.matchdayId}`,
+                    title: `🎲 Bolletta Comitiva - ${roundLabel}`,
                     text
                 });
                 return;
@@ -109,10 +112,10 @@ export const CommunityConsensusCard: React.FC<CommunityConsensusCardProps> = ({ 
                                     Solo Extra App
                                 </span>
                             </div>
-                            <p className="text-[10px] sm:text-[11px] font-mono text-gray-400 mt-0.5 truncate">
+                            <p className="text-[10px] sm:text-[11px] font-mono text-gray-300 mt-0.5 truncate">
                                 {isReady
-                                    ? `Round ${matchday.id} · Media anonima di ${totalSlips} schedine`
-                                    : `Round ${matchday.id} · Servono almeno ${MIN_SLIPS_REQUIRED} schedine (${totalSlips}/${MIN_SLIPS_REQUIRED})`}
+                                    ? roundLabel
+                                    : `${roundLabel} · In attesa (${totalSlips}/${MIN_SLIPS_REQUIRED})`}
                             </p>
                         </div>
                     </div>
@@ -144,7 +147,7 @@ export const CommunityConsensusCard: React.FC<CommunityConsensusCardProps> = ({ 
                                 <div className="flex items-center gap-2">
                                     <Ticket size={16} className="text-emerald-300" />
                                     <span className="text-[10px] font-mono font-black uppercase tracking-[0.25em] text-emerald-300">
-                                        Round {data.matchdayId} · {data.totalSlips} Schedine Analizzate
+                                        {roundLabel} · {data.totalSlips} Schedine
                                     </span>
                                 </div>
                                 <h3 className="text-xl sm:text-2xl font-black italic uppercase text-white tracking-tight mt-1">

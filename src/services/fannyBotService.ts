@@ -2,6 +2,8 @@ import { supabase } from '../supabaseClient';
 import { communityFeedService } from './communityFeedService';
 import { fbLegaService } from './fbLegaService';
 import { survivalService } from './survivalService';
+import { commonService } from './commonService';
+import { consensusSlipService } from './consensusSlipService';
 
 // Pick random element from an array helper
 const pickRandom = <T>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
@@ -123,6 +125,10 @@ export const fannyBotService = {
             );
 
             console.log(`[FannyBot] Autonomous FB Lega recap posted successfully!`);
+            // Also post Bolletta Comitiva report once per matchday (non-blocking)
+            this.postConsensusSlipReport(matchdayId).catch(err =>
+                console.warn('[FannyBot] Consensus slip report skipped:', err)
+            );
             return { success: true };
         } catch (err: any) {
             console.error('[FannyBot] Error in postFBLegaRoundRecap:', err);
@@ -402,6 +408,107 @@ export const fannyBotService = {
         } catch (e) {
             console.error('[FannyBot] checkAndTriggerDeadlineAlert error:', e);
             return false;
+        }
+    },
+
+    /**
+     * Pubblica in Curva il bilancio dei pronostici indovinati dalla Bolletta Comitiva
+     * (inclusi i doppi segni 1X / X2 / 12 generati sulle partite in equilibrio).
+     */
+    async postConsensusSlipReport(
+        matchdayId?: number,
+        force = false
+    ): Promise<{ success: boolean; error?: string }> {
+        try {
+            let md = matchdayId
+                ? await commonService.getMatchdayById(matchdayId)
+                : await commonService.getMatchday();
+
+            // If no active matchday or active matchday has no results yet, try latest archived matchday
+            if (!md || !md.results?.some(r => r === '1' || r === 'X' || r === '2')) {
+                const archived = await commonService.getArchivedMatchdays();
+                const withResults = archived.find(a => a.results?.some(r => r === '1' || r === 'X' || r === '2'));
+                if (withResults) md = withResults;
+            }
+
+            if (!md) {
+                return { success: false, error: 'Nessuna giornata con risultati trovata.' };
+            }
+
+            if (!force) {
+                const { data: recentPosts } = await supabase
+                    .from('community_posts')
+                    .select('id, metadata')
+                    .eq('type', 'BOT_RESULT')
+                    .order('created_at', { ascending: false })
+                    .limit(15);
+
+                const alreadyPosted = (recentPosts || []).some(
+                    (p: { metadata?: { consensusMatchdayId?: number } }) =>
+                        p.metadata?.consensusMatchdayId === md?.id
+                );
+                if (alreadyPosted) {
+                    return { success: false, error: 'Report Bolletta Comitiva già pubblicato per questa giornata.' };
+                }
+            }
+
+            const evaluated = await consensusSlipService.evaluateConsensusSlip(md);
+            if (!evaluated || evaluated.slip.totalSlips < 2) {
+                return { success: false, error: 'Servono almeno 2 schedine in Lega per valutare la Bolletta Comitiva.' };
+            }
+
+            if (evaluated.playedCount === 0) {
+                return { success: false, error: 'Nessun risultato partita ancora inserito per questa giornata.' };
+            }
+
+            const { slip, items, playedCount, hitsCount, singleHitsCount, doubleHitsCount, accuracyPct } = evaluated;
+            const roundLabel = slip.serieARound ? `${slip.serieARound}ª GIORNATA` : `ROUND ${md.id}`;
+
+            let moodLine = '🎲 Una buona base per la prossima cassa!';
+            if (accuracyPct >= 80) moodLine = '🔥 CASSA CLAMOROSA! La comitiva ha praticamente letto il futuro!';
+            else if (accuracyPct >= 60) moodLine = '💰 Ottimo colpo della comitiva: bilancio ampiamente positivo!';
+            else if (accuracyPct < 40) moodLine = '🤡 Giornata stregata: meglio strappare la bolletta e riprovarci al prossimo giro!';
+
+            const title = `🎲 BILANCIO BOLLETTA COMITIVA · ${roundLabel} (${hitsCount}/${playedCount})`;
+
+            let content = `📊 **RESOCONTO SCHEDINA POPOLARE (Media di ${slip.totalSlips} giocate)**\n\n`;
+            content += `🎯 **Esiti centrati:** **${hitsCount} su ${playedCount}** (${accuracyPct}%)`;
+            if (doubleHitsCount > 0) {
+                content += ` — *${singleHitsCount} fissi + ${doubleHitsCount} doppi segni presi!*`;
+            }
+            content += `\n${moodLine}\n\n`;
+
+            items.forEach(item => {
+                if (!item.actualResult) {
+                    content += `⏳ ${item.index + 1}. ${item.home}-${item.away}: **${item.predictedTip}** *(in attesa)*\n`;
+                } else {
+                    const icon = item.isHit ? '✅' : '❌';
+                    const tag = item.isDoubleChance ? ' [Doppia]' : '';
+                    content += `${icon} ${item.index + 1}. ${item.home}-${item.away}: **${item.predictedTip}**${tag} → Esito **${item.actualResult}**\n`;
+                }
+            });
+
+            content += `\n💡 *Ricordate: la Bolletta Comitiva si aggiorna in Home prima del fischio d'inizio!*`;
+
+            await communityFeedService.createBotPost(
+                title,
+                content,
+                'BOT_RESULT',
+                {
+                    consensusMatchdayId: md.id,
+                    totalSlips: slip.totalSlips,
+                    hitsCount,
+                    playedCount,
+                    doubleHitsCount,
+                    accuracyPct
+                }
+            );
+
+            return { success: true };
+        } catch (err: unknown) {
+            const e = err as { message?: string };
+            console.error('[FannyBot] Error posting consensus slip report:', err);
+            return { success: false, error: e?.message || 'Errore pubblicazione report' };
         }
     }
 };

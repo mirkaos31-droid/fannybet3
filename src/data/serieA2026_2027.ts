@@ -1982,3 +1982,25 @@ export const SERIE_A_SCHEDULE_2026_2027: Record<number, SerieAMatch[]> = {
         }
     ]
 };
+
+/**
+ * Detects the official Serie A round number (1..38) matching the given matches.
+ */
+export const getSerieARoundNumber = (
+    matches?: { home?: string; away?: string }[] | null
+): number | null => {
+    if (!matches || matches.length < 5) return null;
+
+    for (const [roundStr, schedMatches] of Object.entries(SERIE_A_SCHEDULE_2026_2027)) {
+        const matchCount = matches.filter(m =>
+            schedMatches.some(
+                sm =>
+                    sm.home.trim().toUpperCase() === m.home?.trim()?.toUpperCase() &&
+                    sm.away.trim().toUpperCase() === m.away?.trim()?.toUpperCase()
+            )
+        ).length;
+        if (matchCount >= 5) return parseInt(roundStr, 10);
+    }
+
+    return null;
+};

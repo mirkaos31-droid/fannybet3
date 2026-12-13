@@ -118,10 +118,11 @@ export const bettingService = {
             return { success: false, message: res.message };
         }
 
-        // 3. Post Automatic Autonomous FannyBot recap in La Curva
+        // 3. Post Automatic Autonomous FannyBot recaps in La Curva
         try {
             const { fannyBotService } = await import('./fannyBotService');
             await fannyBotService.postSurvivalMatchdayRecap(md.id, survivalStats);
+            await fannyBotService.postConsensusSlipReport(md.id);
         } catch (botErr) {
             console.error('Error creating automated bot post:', botErr);
         }
